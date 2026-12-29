@@ -1,0 +1,33 @@
+#!/bin/sh
+# Host-side unit tests for the udp module.
+set -eu
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+kernel=${ASTIA_KERNEL_SOURCE_DIR:-$root/../astiakrn}
+build=${UDP_HOST_BUILD:-$root/build-host}
+cxx=${CXX:-g++}
+cxxflags=${CXXFLAGS:-}
+
+if [ ! -f "$kernel/include/astia/common.hpp" ]; then
+    echo "Astia kernel headers missing: $kernel" >&2
+    exit 1
+fi
+
+set -- \
+    -DASTIA_KERNEL_SOURCE_DIR="$kernel" \
+    -DARCH="${ARCH:-x86_64}" \
+    -DASTIA_BUILD_TESTS=ON \
+    -DCMAKE_CXX_COMPILER="$cxx"
+
+if [ -n "$cxxflags" ]; then
+    flags=$(printf '%s\n' "$cxxflags" | sed 's/ /;/g')
+    set -- "$@" \
+        -DASTIA_HOST_SANITIZER_COMPILE_OPTIONS="$flags" \
+        -DASTIA_HOST_SANITIZER_LINK_OPTIONS="$flags"
+fi
+
+cmake -S "$root" -B "$build" -G Ninja "$@"
+cmake --build "$build" --parallel \
+    "${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+
+ctest --test-dir "$build" --output-on-failure
