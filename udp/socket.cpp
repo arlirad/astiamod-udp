@@ -346,10 +346,15 @@ namespace astia::udp {
             }
 
             long local_address(astia_sockaddr& out) const override {
-                if (_socket.local().port.value() == 0)
+                endpoint local = _socket.local();
+                if (local.port.value() == 0)
                     return -EINVAL;
 
-                to_sockaddr(_socket.local(), out);
+                if (_local_source.valid() &&
+                    (!local.host.valid() || net::is_unspecified(local.host)))
+                    local.host = _local_source;
+
+                to_sockaddr(local, out);
 
                 return 0;
             }
@@ -378,7 +383,22 @@ namespace astia::udp {
                 if (!to_endpoint(address, remote))
                     return -EINVAL;
 
-                return drive_value(_socket.connect(remote));
+                const long result = drive_value(_socket.connect(remote));
+                if (result != 0)
+                    return result;
+
+                _local_source = {};
+
+                const endpoint& local = _socket.local();
+                if (!local.host.valid() || net::is_unspecified(local.host)) {
+                    const auto decision = net::select_route(remote.host);
+
+                    if (decision && !decision.value.reject &&
+                        decision.value.source.valid())
+                        _local_source = decision.value.source;
+                }
+
+                return 0;
             }
 
             core::task<i64> send_datagram(span<const u8>        data,
@@ -510,6 +530,7 @@ namespace astia::udp {
 
             udp_protocol& _owner;
             udp::socket&  _socket;
+            net::address  _local_source{};
             bool          _broadcast     = false;
             bool          _reuse_address = false;
             bool          _reuse_port    = false;

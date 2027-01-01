@@ -107,9 +107,46 @@ astia_add_host_unit(
 
 add_custom_target(udp_unit_target ALL DEPENDS ${ASTIA_UDP_UNIT})
 
+set(ASTIA_UDP_SOCKET_UNIT ${CMAKE_CURRENT_BINARY_DIR}/udp_socket_unit)
+
+astia_add_host_unit(
+        OUTPUT ${ASTIA_UDP_SOCKET_UNIT}
+        COMPILE_OPTIONS
+                -std=c++20 -DASTIA_HOST_TEST=1
+                -Wall -Wextra -Werror -pedantic
+                -I${ASTIA_KERNEL_SOURCE_DIR}/include -I${ASTIA_ARCH_INCLUDE_DIR}
+                -I${ASTIA_KERNEL_SOURCE_DIR}/tests
+                -I${CMAKE_CURRENT_SOURCE_DIR}
+        SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/socket_test.cpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/socket.cpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/proto/udp.cpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/udp_socket.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/protocol.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/net.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/route.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/control.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/address_helper.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/neighbour.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/multicast.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/events.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/core/rcu_runtime.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/tests/support/cpu_relax_host.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/tests/support/interrupts_host.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/tests/support/timer_host.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/tests/support/freestanding_new.cpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/mm/placement_new.cpp
+        DEPENDS ${ASTIA_KERNEL_SOURCE_DIR}/tests/support/timer_host.hpp
+                ${ASTIA_KERNEL_SOURCE_DIR}/src/net/net_lock.hpp
+                ${ASTIA_UDP_LOCAL_HEADERS}
+                ${ASTIA_UDP_ABI_HEADERS})
+
+add_custom_target(udp_socket_unit_target ALL DEPENDS ${ASTIA_UDP_SOCKET_UNIT})
+
 if(ASTIA_BUILD_TESTS)
     add_test(NAME udp_unit COMMAND ${ASTIA_UDP_UNIT})
     astia_add_test_label(udp_unit "sanitizer-host")
+    add_test(NAME udp_socket_unit COMMAND ${ASTIA_UDP_SOCKET_UNIT})
+    astia_add_test_label(udp_socket_unit "sanitizer-host")
 endif()
 
 if(ASTIA_BUILD_TESTS AND ASTIA_MODULE_QEMU)
